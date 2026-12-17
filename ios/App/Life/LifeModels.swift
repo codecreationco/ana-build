@@ -432,6 +432,8 @@ struct LifeData: Codable, Equatable {
     var noLesson: [String: [String]] = [:]   // اليوم ← المواد اللي «ماكو درس» فيها (حسن من التطبيق)
     var planOff: [String: [String]] = [:]    // من جدول lesson_changes: ماكو درس
     var planExtra: [String: [String]] = [:]  // من جدول lesson_changes: درس بيوم غير يومه
+    var doses: [MedDose] = []                // من جدول med_doses
+    var doseGiven: [String: Bool] = [:]      // رقم الجرعة ← انعطت
 }
 
 extension LifeData {
@@ -477,6 +479,8 @@ extension LifeData {
         noLesson = try c.decodeIfPresent([String: [String]].self, forKey: .noLesson) ?? [:]
         planOff = try c.decodeIfPresent([String: [String]].self, forKey: .planOff) ?? [:]
         planExtra = try c.decodeIfPresent([String: [String]].self, forKey: .planExtra) ?? [:]
+        doses = (try? c.decodeIfPresent([MedDose].self, forKey: .doses)) ?? []
+        doseGiven = (try? c.decodeIfPresent([String: Bool].self, forKey: .doseGiven)) ?? [:]
     }
 }
 
@@ -490,6 +494,19 @@ enum ItemKind: Hashable {
     case weight
     case waist
     case med
+    case dose(Int)                 // جرعة دوا من جدول med_doses
+}
+
+/// جرعة دوا بوقت معين (مثل دوا زينب)، من جدول med_doses
+struct MedDose: Codable, Equatable, Identifiable {
+    var id: Int
+    var who: String
+    var at: String                 // ISO
+    var items: String
+    var note: String? = nil
+
+    var date: Date? { RecSession.date(at) }
+    var key: String { String(id) }
 }
 
 struct TodayItem: Identifiable {

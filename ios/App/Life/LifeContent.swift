@@ -15,8 +15,9 @@ struct ContentDoc: Decodable {
     var routine: [CRoutine] = []
     var changes: [CChange] = []
     var gymWeeks: [CGymWeek] = []
+    var medDoses: [MedDose]? = nil
 
-    enum CodingKeys: String, CodingKey { case courses, lessons, gymDays, workSteps, workDecisions, weekly, appointments, books, routine, changes, gymWeeks }
+    enum CodingKeys: String, CodingKey { case courses, lessons, gymDays, workSteps, workDecisions, weekly, appointments, books, routine, changes, gymWeeks, medDoses }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -31,6 +32,7 @@ struct ContentDoc: Decodable {
         routine = (try? c.decode([CRoutine].self, forKey: .routine)) ?? []
         changes = (try? c.decode([CChange].self, forKey: .changes)) ?? []
         gymWeeks = (try? c.decode([CGymWeek].self, forKey: .gymWeeks)) ?? []
+        medDoses = try? c.decode([MedDose].self, forKey: .medDoses)
     }
 }
 
@@ -267,6 +269,8 @@ extension LifeStore {
         // كل الأيام (للأرشيف): كل يوم بخطته هو
         gymPlans = Dictionary(c.gymDays.compactMap { g in Self.workoutDay(g).map { (g.day, $0) } }, uniquingKeysWith: { a, _ in a })
         gymWeekStarts = c.gymWeeks.map(\.startsOn).sorted()
+        // جرعات الدوا (إذا السيرفر ما رجعها، نخلي اللي عندنا)
+        if let m = c.medDoses { d.doses = m }
 
         // وزان ماث
         d.workSteps = c.workSteps.map { (s: CStep) -> WorkStep in

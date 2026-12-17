@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 
 // صفحة اليوم والرئيسية: كل أشياء اليوم بقائمة وحدة، والسطر اللي تحت الاسم،
 // والنوم والقيلولة، والصلاة، والأكل، والقراءة.
@@ -79,6 +80,15 @@ extension LifeStore {
                                      title: md == today ? "الدواء" : "الدواء (حق أمس)",
                                      sub: taken ? "خذيته" : "يذكرك كل ٣ ساعات لين تاخذه", done: taken, kind: .med))
             }
+        }
+
+        // جرعات الدوا (مثل دوا زينب) بوقتها
+        for m in d.doses {
+            guard let at = m.date, DateKit.key(at) == today else { continue }
+            let c = DateKit.cal.dateComponents([.hour, .minute], from: at)
+            let mins = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+            out.append(TodayItem(id: "dose-\(m.id)", time: mins, timeText: LFmt.clock(mins), title: "دوا \(m.who)",
+                                 sub: m.items + " · بعد الأكل", done: d.doseGiven[m.key] == true, kind: .dose(m.id)))
         }
 
         // الوزن كل صبح، والخصر إذا صار له أسبوع
@@ -189,6 +199,8 @@ extension LifeStore {
             toggleChore("gym", today)
         case .med:
             if let md = medDay(today) { setMed(!(d.health[md]?.med ?? false)) }
+        case .dose(let id):
+            setDose(id, d.doseGiven[String(id)] != true)
         case .book, .weight, .waist:
             break   // تحتاج رقم، الشاشة تسأل
         }
@@ -222,6 +234,18 @@ extension LifeStore {
             var t = d.health[today] ?? DayHealth(); t.med = nil; d.health[today] = t
         }
         save()
+        LifeNotifier.schedule(self)
+    }
+
+    /// جرعة انعطت: يشيل إشعارها وتذكير النص ساعة
+    func setDose(_ id: Int, _ v: Bool) {
+        d.doseGiven[String(id)] = v ? true : nil
+        save()
+        if v {
+            let ids = ["dose-\(id)", "dose-\(id)-f"]
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+        }
         LifeNotifier.schedule(self)
     }
 

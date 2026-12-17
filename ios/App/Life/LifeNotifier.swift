@@ -8,7 +8,9 @@ enum LifeNotifier {
     static func registerCategories() {
         let taken = UNNotificationAction(identifier: "med-taken", title: "إي خذيت", options: [.foreground])
         let med = UNNotificationCategory(identifier: "med", actions: [taken], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([med])
+        let given = UNNotificationAction(identifier: "dose-given", title: "إي عطيتها", options: [.foreground])
+        let dose = UNNotificationCategory(identifier: "dose", actions: [given], intentIdentifiers: [])
+        UNUserNotificationCenter.current().setNotificationCategories([med, dose])
     }
 
     static func requestAuth() async {
@@ -32,6 +34,22 @@ enum LifeNotifier {
             if let link { c.userInfo = ["link": link] }
             if let category { c.categoryIdentifier = category }
             reqs.append((at, id, c))
+        }
+
+        // جرعات الدوا: بوقتها، وإذا ما انضغط «إي عطيتها» تذكير بعد نص ساعة
+        for m in store.d.doses where store.d.doseGiven[m.key] != true {
+            guard let at = m.date else { continue }
+            let body = m.items + " · بعد الأكل"
+            for (when, id, text) in [(at, "dose-\(m.id)", body),
+                                     (at.addingTimeInterval(30 * 60), "dose-\(m.id)-f", "\(m.who) للحين ما خذت دواها؟ " + body)] where when > now {
+                let c = UNMutableNotificationContent()
+                c.title = "دوا \(m.who)"
+                c.body = text
+                c.sound = .default
+                c.categoryIdentifier = "dose"
+                c.userInfo = ["dose": m.id]
+                reqs.append((when, id, c))
+            }
         }
 
         for i in 0..<7 {
