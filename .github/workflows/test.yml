@@ -1,0 +1,39 @@
+name: tpl-test
+on: { push: { branches: [template-test] } }
+jobs:
+  e2e:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: core against real postgres
+        run: |
+          brew install postgresql@17 >/dev/null 2>&1 || true
+          export PATH="$(brew --prefix postgresql@17)/bin:$PATH" LC_ALL=C.UTF-8
+          initdb -D pg -E UTF8 --locale=C -U postgres >/dev/null && pg_ctl -D pg -o "-p 5544" -l pg.log -w start
+          P="-h localhost -p 5544 -U postgres"
+          psql $P -q -c "create role anon" -c "create role authenticated"
+          psql $P -q -v ON_ERROR_STOP=1 -f database.sql
+          python3 test/server.py $P > srv.log 2>&1 &
+          sleep 2
+          mkdir t && sed 's#url = ""#url = "http://127.0.0.1:5599"#; s#key = ""#key = "test"#' App/Config.swift > t/Config.swift
+          cp App/Core.swift App/Demo.swift test/main.swift t/
+          swiftc -swift-version 5 t/*.swift -o t/run && ./t/run || { cat srv.log; exit 1; }
+      - name: screens
+        if: always()
+        run: |
+          brew install xcodegen >/dev/null 2>&1
+          SET=App/Assets.xcassets/AppIcon.appiconset; mkdir -p $SET shots
+          echo '{"info":{"author":"xcode","version":1}}' > App/Assets.xcassets/Contents.json
+          echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $SET/Contents.json
+          swift tools/icon.swift icon.png $SET/icon.png; cp $SET/icon.png shots/icon.png
+          xcodegen generate
+          xcodebuild -project Masareef.xcodeproj -scheme Masareef -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -3
+          U=$(xcrun simctl list devices available | grep -E "iPhone (16|17)" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot $U; xcrun simctl bootstatus $U -b >/dev/null
+          xcrun simctl install $U sim/Build/Products/Debug-iphonesimulator/Masareef.app
+          xcrun simctl launch $U com.masareef.app; sleep 8; xcrun simctl io $U screenshot shots/home.png
+          sips -Z 1200 shots/home.png >/dev/null
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }

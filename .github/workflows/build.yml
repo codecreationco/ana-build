@@ -1,0 +1,57 @@
+name: tpl-build
+
+on:
+  push:
+    branches: [template-test]
+    paths: ["App/**", "tools/**", "project.yml", "icon.png", ".github/workflows/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+
+      # الشعار: icon.png إذا موجود، وإلا يرسم شعار جاهز
+      - name: Icon
+        run: |
+          SET=App/Assets.xcassets/AppIcon.appiconset
+          mkdir -p "$SET"
+          echo '{"info":{"author":"xcode","version":1}}' > App/Assets.xcassets/Contents.json
+          echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$SET/Contents.json"
+          swift tools/icon.swift icon.png "$SET/icon.png"
+          sips -g pixelWidth -g pixelHeight -g hasAlpha "$SET/icon.png"
+
+      - name: Build
+        run: |
+          xcodegen generate
+          set -o pipefail
+          xcodebuild -project Masareef.xcodeproj -scheme Masareef -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="1.0.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            build > build.log 2>&1 || { echo "::error::فشل البناء. انسخ الأسطر الجاية لـ ChatGPT"; grep -E "error:" build.log | sort -u | head -40; exit 1; }
+          test -f build/Build/Products/Release-iphoneos/Masareef.app/Masareef
+
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Masareef.app Payload/
+          zip -qry "Masareef-1.0.${{ github.run_number }}.ipa" Payload
+          ls -lh *.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Masareef-ipa
+          path: "*.ipa"
+          retention-days: 14
