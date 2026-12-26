@@ -109,12 +109,20 @@ create table if not exists public.merchant_patterns (
   note text
 );
 
+-- الرسائل اللي وصلت وما انسجلت، وليش (نص رموز التحقق والمرفوضة ما ينحفظ)
+create table if not exists public.skipped (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  why text,
+  raw text
+);
+
 -- ---------- ٢. القفل ----------
 -- RLS مفعّل بدون أي policy: ماكو أحد يقرا الجداول مباشرة، والتطبيق يمر بالدوال بس
 do $$
 declare t text;
 begin
-  foreach t in array array['owner','settings','accounts','categories','incomes','commitments','tx','rules','merchant_patterns'] loop
+  foreach t in array array['owner','settings','accounts','categories','incomes','commitments','tx','rules','merchant_patterns','skipped'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
   end loop;
@@ -208,7 +216,7 @@ begin
     m := regexp_match(substr(body, p2), '^(' || num_re || ')\s*(' || cur_re || ')');
     v_cur := _cur(m[2]); v_amt := replace(m[1], ',', '')::numeric;
   else
-    return jsonb_build_object('ignore', true, 'why', 'بدون مبلغ');
+    return jsonb_build_object('ignore', true, 'why', 'بدون مبلغ', 'raw', t);
   end if;
 
   -- طالعة ولا داخلة: أول كلمة تطلع في الرسالة
@@ -408,7 +416,11 @@ declare j jsonb; h text; v_id bigint; v_at timestamptz := coalesce(p_at, now());
 begin
   if not _key_ok(p_key) then raise exception 'not allowed' using errcode = '42501'; end if;
   j := _parse(p_text);
-  if coalesce((j->>'ignore')::boolean, false) then return jsonb_build_object('ignored', true, 'why', j->>'why'); end if;
+  if coalesce((j->>'ignore')::boolean, false) then
+    insert into skipped (at, why, raw) values (v_at, j->>'why', j->>'raw');
+    delete from skipped where at < now() - interval '60 days';
+    return jsonb_build_object('ignored', true, 'why', j->>'why');
+  end if;
   h := md5(j->>'raw');
   -- فيها رصيد = الرسالة فريدة. بدون رصيد = المكررة خلال ٣ دقايق بس
   select id into v_id from tx where raw_hash = h

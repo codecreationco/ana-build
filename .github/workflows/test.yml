@@ -1,5 +1,6 @@
 name: tpl-test
 on: { push: { branches: [template-test] } }
+permissions: { contents: write }
 jobs:
   e2e:
     runs-on: macos-latest
@@ -18,7 +19,7 @@ jobs:
           sleep 2
           mkdir t && sed 's#url = ""#url = "http://127.0.0.1:5599"#; s#key = ""#key = "test"#' App/Config.swift > t/Config.swift
           cp App/Core.swift App/Demo.swift test/main.swift t/
-          swiftc -swift-version 5 t/*.swift -o t/run && ./t/run || { cat srv.log; exit 1; }
+          swiftc -swift-version 5 t/*.swift -o t/run && mkdir -p shots && ./t/run | tee shots/e2e.txt && ! grep -q FAIL shots/e2e.txt || { cat srv.log; exit 1; }
       - name: screens
         if: always()
         run: |
@@ -34,6 +35,8 @@ jobs:
           xcrun simctl install $U sim/Build/Products/Debug-iphonesimulator/Masareef.app
           xcrun simctl launch $U com.masareef.app; sleep 8; xcrun simctl io $U screenshot shots/home.png
           sips -Z 1200 shots/home.png >/dev/null
-      - uses: actions/upload-artifact@v4
+      - name: keep
         if: always()
-        with: { name: shots, path: shots }
+        run: |
+          git config user.name ci; git config user.email ci@example.invalid
+          git checkout -q --orphan template-shots; git rm -rqf --cached .; git add -f shots; git commit -qm shots; git push -qf origin template-shots
