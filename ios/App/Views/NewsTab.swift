@@ -52,7 +52,7 @@ struct NewsTab: View {
                 guard Snap.on, st.tab == 2 else { return }
                 seg = st.seg
                 let want: [NwRoute] = st.name.hasPrefix("newsevent") ? [.event("a")]
-                    : st.name.hasPrefix("newsfile") ? [.file("t1")]
+                    : st.name.hasPrefix("newsfile-") ? [.file("t1")]
                     : st.name.hasPrefix("newscountry") ? [.country("الدولة أ")] : []
                 if path != want { path = want }
             }
@@ -319,7 +319,7 @@ private struct NwCard: View {
                 }
                 .buttonStyle(.plain)
                 Spacer()
-                PillButton(text: "قريته", ghost: true, action: read)
+                PillButton(text: "قريته", ghost: e.big < 2, action: read)
             }
             .padding(.horizontal, 18).padding(.top, T.s2).padding(.bottom, T.s3)
         }
