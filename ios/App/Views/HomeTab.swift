@@ -48,7 +48,7 @@ struct HomeTab: View {
                 .padding(.top, T.s3)
             SecLabel(text: "مساحاتي", center: true)
             Card {
-                LinkRow(icon: "book", title: "الدروس", sub: lessonsLine) { go(2, nil) }
+                LinkRow(icon: "newspaper", title: "الأخبار", sub: life.newsLine) { go(2, nil) }
                 RowLine()
                 LinkRow(icon: "briefcase", title: "الشغل", sub: workLine) { go(3, nil) }
                 RowLine()
@@ -65,6 +65,7 @@ struct HomeTab: View {
                     .preferredColorScheme(.dark)
             }
             .task { await life.vhRefresh() }
+            .task { await life.newsRefresh() }
             .onReceive(Snap.shared.$index) { i in
                 if Snap.on { showValheim = Snap.steps[min(i, Snap.steps.count - 1)].name.hasPrefix("valheim") }
             }
@@ -73,13 +74,6 @@ struct HomeTab: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, T.s4)
         }
-    }
-
-    private var lessonsLine: String {
-        guard let t = life.todayItems.first(where: { if case .lesson = $0.kind { return !$0.done }; return false }) else {
-            return "خلصت دروس اليوم"
-        }
-        return t.title + " · " + (t.sub ?? "")
     }
 
     private var workLine: String {

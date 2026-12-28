@@ -42,6 +42,7 @@ struct AppRoot: View {
                 Task { await life.recRefresh() }
                 Task { await life.vhRefresh() }
                 Task { await life.finRefresh() }
+                Task { await life.newsRefresh() }
             }
             if p == .background { life.writeWidget() }
         }
@@ -70,7 +71,7 @@ struct SplashView: View {
     }
 }
 
-/// لما تضغط التاب اللي إنت فيه: يصعد لأول الصفحة (ويرجع لأول شاشة بالدروس)
+/// لما تضغط التاب اللي إنت فيه: يصعد لأول الصفحة (ويرجع لأول شاشة بالأخبار)
 final class ScrollTop: ObservableObject {
     static let shared = ScrollTop()
     @Published var signal: (tab: Int, n: Int) = (-1, 0)
@@ -98,7 +99,7 @@ extension EnvironmentValues {
     }
 }
 
-/// الشريط اللي تحت: الرئيسية واليوم، وبعدها المساحات المثبتة (الدروس، الشغل، الصحة)
+/// الشريط اللي تحت: الرئيسية واليوم، وبعدها المساحات المثبتة (الأخبار، الشغل، الصحة، المصاريف)
 struct MainTabs: View {
     @EnvironmentObject var life: LifeStore
     @State private var tab = 0
@@ -110,7 +111,7 @@ struct MainTabs: View {
     private let items: [(String, String)] = [
         ("الرئيسية", "house"),
         ("اليوم", "calendar"),
-        ("الدروس", "book"),
+        ("الأخبار", "newspaper"),
         ("الشغل", "briefcase"),
         ("الصحة", "heart"),
         ("المصاريف", "creditcard"),
@@ -121,7 +122,7 @@ struct MainTabs: View {
             ZStack(alignment: .bottom) {
                 page(0) { HomeTab() }
                 page(1) { TodayTab(seg: $todaySeg) }
-                page(2) { LessonsTab() }
+                page(2) { NewsTab() }
                 page(3) { WorkTab() }
                 page(4) { HealthTab(seg: $healthSeg) }
                 page(5) { FinanceTab() }
@@ -139,6 +140,9 @@ struct MainTabs: View {
             tab = t
         })
         .onOpenURL { _ in tab = 1; todaySeg = 0 }
+        .onChange(of: tab) { _, t in
+            if t == 2 { Task { await life.newsRefresh() } }
+        }
         .onAppear {
             if Snap.on { snap.start() }
             DispatchQueue.main.async { KeyboardTap.shared.install() }
@@ -170,6 +174,12 @@ struct MainTabs: View {
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: items[i].1).font(.system(size: 20, weight: .regular))
+                            .overlay(alignment: .topTrailing) {
+                                if i == 2, !(life.news?.freshEvents.isEmpty ?? true) {
+                                    Circle().fill(T.accent).frame(width: 7, height: 7).offset(x: 5, y: -2)
+                                        .accessibilityLabel("في أخبار جديدة")
+                                }
+                            }
                         Text(items[i].0).font(T.f(11, tab == i ? .bold : .regular)).lineLimit(1)
                     }
                     .foregroundStyle(tab == i ? T.accent : T.faint)

@@ -25,6 +25,9 @@ final class LifeStore: ObservableObject {
     /// المصاريف (من قاعدة البيانات)
     @Published var fin: FinState? = nil
     @Published var finError = false
+    /// الأخبار (من محادثة الأخبار)
+    @Published var news: NwState? = nil
+    @Published var newsError = false
     /// خطة النادي لكل يوم (من gym_days)، وبدايات أسابيع البرنامج
     @Published var gymPlans: [String: WorkoutDay] = [:]
     @Published var gymWeekStarts: [String] = []
@@ -50,6 +53,7 @@ final class LifeStore: ObservableObject {
                              stateAt: nil, recSec: 754, file: nil, error: nil, recorderSeen: "2099-01-01T00:00:00Z")
             vh = VhState(state: "running", joinCode: "482913", players: 2, serverName: "mmm_new", world: "NewWorld",
                          startedAt: nil, stateAt: nil, error: nil, cmd: nil, cmdAt: nil, pcOnline: true)
+            news = NwSample.state
         } else if let data = try? Data(contentsOf: Self.url),
                   let saved = try? JSONDecoder().decode(LifeData.self, from: data) {
             d = saved
@@ -926,20 +930,6 @@ final class LifeStore: ObservableObject {
         var out: [Exercise] = []
         for w in d.workouts { for e in w.exercises where !seen.contains(e.id) { seen.insert(e.id); out.append(e) } }
         return out
-    }
-
-    // MARK: - الأخبار
-
-    func setRating(_ id: String, _ r: Int?) {
-        guard let i = d.news.firstIndex(where: { $0.id == id }) else { return }
-        d.news[i].rating = r
-        save()
-    }
-
-    func markRead(_ id: String) {
-        guard let i = d.news.firstIndex(where: { $0.id == id }) else { return }
-        d.news[i].read = true
-        save()
     }
 
     // MARK: - الدفتر
