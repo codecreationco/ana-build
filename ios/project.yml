@@ -24,6 +24,8 @@ targets:
       - path: Resources/Fonts
         buildPhase: resources
         excludes: ["*.txt"]
+      - path: Resources/Mushaf
+        buildPhase: resources
       - Resources/Assets.xcassets
     dependencies:
       - target: AnaWidget
@@ -46,7 +48,7 @@ targets:
           - HasanNassim-Bold.ttf
           - HasanNum-Regular.ttf
           - HasanNum-Bold.ttf
-        UIBackgroundModes: [fetch]
+        UIBackgroundModes: [fetch, audio]
         BGTaskSchedulerPermittedIdentifiers: [com.ana.refresh]
         CFBundleURLTypes:
           - CFBundleURLName: com.ana.app

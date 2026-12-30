@@ -99,7 +99,7 @@ extension EnvironmentValues {
     }
 }
 
-/// الشريط اللي تحت: الرئيسية واليوم، وبعدها المساحات المثبتة (الأخبار، الشغل، الصحة، المصاريف)
+/// الشريط اللي تحت: الرئيسية واليوم، وبعدها المساحات المثبتة (الأخبار، الصحة، المصاريف). الأرقام ثابتة (3 كان الشغل)
 struct MainTabs: View {
     @EnvironmentObject var life: LifeStore
     @State private var tab = 0
@@ -108,13 +108,19 @@ struct MainTabs: View {
     @ObservedObject private var snap = Snap.shared
     @State private var keyboard = false
 
-    private let items: [(String, String)] = [
-        ("الرئيسية", "house"),
-        ("اليوم", "calendar"),
-        ("الأخبار", "newspaper"),
-        ("الشغل", "briefcase"),
-        ("الصحة", "heart"),
-        ("المصاريف", "creditcard"),
+    private struct Item: Identifiable {
+        let id: Int
+        let name: String
+        let icon: String
+        init(_ id: Int, _ name: String, _ icon: String) { self.id = id; self.name = name; self.icon = icon }
+    }
+
+    private let items = [
+        Item(0, "الرئيسية", "house"),
+        Item(1, "اليوم", "calendar"),
+        Item(2, "الأخبار", "newspaper"),
+        Item(4, "الصحة", "heart"),
+        Item(5, "المصاريف", "creditcard"),
     ]
 
     var body: some View {
@@ -123,7 +129,6 @@ struct MainTabs: View {
                 page(0) { HomeTab() }
                 page(1) { TodayTab(seg: $todaySeg) }
                 page(2) { NewsTab() }
-                page(3) { WorkTab() }
                 page(4) { HealthTab(seg: $healthSeg) }
                 page(5) { FinanceTab() }
                 UndoBar()
@@ -168,19 +173,20 @@ struct MainTabs: View {
 
     private var bar: some View {
         HStack(spacing: 0) {
-            ForEach(items.indices, id: \.self) { i in
+            ForEach(items) { it in
+                let i = it.id
                 Button {
                     if tab == i { ScrollTop.shared.fire(i) } else { tab = i }
                 } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: items[i].1).font(.system(size: 20, weight: .regular))
+                        Image(systemName: it.icon).font(.system(size: 20, weight: .regular))
                             .overlay(alignment: .topTrailing) {
                                 if i == 2, !(life.news?.freshEvents.isEmpty ?? true) {
                                     Circle().fill(T.accent).frame(width: 7, height: 7).offset(x: 5, y: -2)
                                         .accessibilityLabel("في أخبار جديدة")
                                 }
                             }
-                        Text(items[i].0).font(T.f(11, tab == i ? .bold : .regular)).lineLimit(1)
+                        Text(it.name).font(T.f(11, tab == i ? .bold : .regular)).lineLimit(1)
                     }
                     .foregroundStyle(tab == i ? T.accent : T.faint)
                     .frame(maxWidth: .infinity, minHeight: 52)

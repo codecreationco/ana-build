@@ -6,6 +6,8 @@ struct HomeTab: View {
     @EnvironmentObject var life: LifeStore
     @Environment(\.go) private var go
     @State private var showValheim = false
+    @State private var showHifz = false
+    @ObservedObject private var hifz = HifzStore.shared
 
     private var greeting: String {
         DateKit.cal.component(.hour, from: Date()) < 12 ? "صباح الخير" : "مساء الخير"
@@ -50,7 +52,7 @@ struct HomeTab: View {
             Card {
                 LinkRow(icon: "newspaper", title: "الأخبار", sub: life.newsLine) { go(2, nil) }
                 RowLine()
-                LinkRow(icon: "briefcase", title: "الشغل", sub: workLine) { go(3, nil) }
+                LinkRow(icon: "book", title: "الحفظ", sub: "البقرة " + hifz.part.range) { showHifz = true }
                 RowLine()
                 LinkRow(icon: "heart", title: "الصحة", sub: healthLine) { go(4, nil) }
                 RowLine()
@@ -64,26 +66,25 @@ struct HomeTab: View {
                     .environment(\.layoutDirection, .rightToLeft)
                     .preferredColorScheme(.dark)
             }
+            .fullScreenCover(isPresented: $showHifz) {
+                HifzView()
+                    .environment(\.layoutDirection, .rightToLeft)
+                    .environment(\.locale, Locale(identifier: "ar"))
+                    .preferredColorScheme(.dark)
+            }
             .task { await life.vhRefresh() }
             .task { await life.newsRefresh() }
             .onReceive(Snap.shared.$index) { i in
-                if Snap.on { showValheim = Snap.steps[min(i, Snap.steps.count - 1)].name.hasPrefix("valheim") }
+                guard Snap.on else { return }
+                let n = Snap.steps[min(i, Snap.steps.count - 1)].name
+                showValheim = n.hasPrefix("valheim")
+                showHifz = n.hasPrefix("hifz")
             }
             Foot(text: "+ مساحة جديدة")
             Text(version).font(T.f(11)).foregroundStyle(T.dim)
                 .frame(maxWidth: .infinity)
                 .padding(.top, T.s4)
         }
-    }
-
-    private var workLine: String {
-        guard let s = life.remainingSteps.first(where: { $0.waitingOn != nil }) ?? life.remainingSteps.first else {
-            return "كل الخطوات خلصت"
-        }
-        if let w = s.waitingOn {
-            return "الخطوة \(s.num) تنتظر " + (w.contains("قعدة") ? "قعدتك" : w)
-        }
-        return "الخطوة \(s.num): \(s.title)"
     }
 
     private var healthLine: String {
