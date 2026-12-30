@@ -218,16 +218,19 @@ private struct HifzControls: View {
 
     private var bar: some View {
         GeometryReader { g in
-            let x = drag ?? (player.length > 0 ? clock.pos / player.length : 0)
+            let x: Double = drag ?? (player.length > 0 ? clock.pos / player.length : 0)
             ZStack(alignment: .leading) {
                 Capsule().fill(T.card3).frame(height: 5)
-                Capsule().fill(T.accent).frame(width: max(5, g.size.width * min(max(x, 0), 1)), height: 5)
+                Capsule().fill(T.accent).frame(width: max(5, g.size.width * CGFloat(min(max(x, 0), 1))), height: 5)
             }
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 // الاتجاه من اليمين لليسار
-                .onChanged { drag = min(max(1 - $0.location.x / g.size.width, 0), 1) }
+                .onChanged { v in
+                    let done: Double = 1.0 - Double(v.location.x) / Double(max(g.size.width, 1))
+                    drag = min(max(done, 0), 1)
+                }
                 .onEnded { _ in
                     if let d = drag { player.seek(d) }
                     drag = nil
